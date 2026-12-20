@@ -28,3 +28,13 @@ def test_model_score_changes_with_input(client, sample_patient):
     other = client.post("/predict", json=dict(sample_patient, ca=0, thal=7)).get_json()
     assert first["model_version"] == other["model_version"]
     assert first["probability"] != other["probability"]
+
+
+def test_browser_request_policy(client, sample_patient):
+    def predict_from(site):
+        return client.post("/predict", json=sample_patient, headers={"Sec-Fetch-Site": site})
+
+    assert predict_from("cross-site").status_code == 403
+    assert client.post("/predict", data=sample_patient).status_code == 400
+    assert predict_from("same-origin").status_code == 200
+    assert client.post("/predict", json=sample_patient).status_code == 200
