@@ -154,3 +154,6 @@ experiments.db*
 !/screenshots/valid.png
 /infra/admin.pub
 *.tfplan.*
+
+candidate.json
+mlartifacts/

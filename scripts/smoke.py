@@ -9,7 +9,7 @@ sample = json.loads(Path("example.json").read_text())
 assert requests.get(base + "/health", timeout=10).json()["model_loaded"]
 card = requests.get(base + "/model-card", timeout=10).json()
 if len(sys.argv) > 2:
-    assert card["git_commit"] == sys.argv[2]
+    assert card.get("release_commit", card["git_commit"]) == sys.argv[2]
 for body, expected in [(sample, 200), ({}, 400), (sample, 200)]:
     response = requests.post(base + "/predict", json=body, timeout=10)
     print(response.status_code, response.text)

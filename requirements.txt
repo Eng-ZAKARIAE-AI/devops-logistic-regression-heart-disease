@@ -9,3 +9,4 @@ streamlit>=1.32.0
 pytest>=8.0.0
 
 prometheus-client>=0.20
+PyYAML>=6.0
