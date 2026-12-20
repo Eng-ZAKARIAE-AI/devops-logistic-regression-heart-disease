@@ -88,9 +88,11 @@ jobs:
           pip install requests
       - run: |
           docker build -t "$IMAGE" .
-          docker run -d -p 127.0.0.1:5000:5000 "$IMAGE"
-          curl --retry 20 --retry-connrefused --retry-delay 2 -f http://localhost:5000/health
-          python scripts/smoke.py http://localhost:5000 "$GITHUB_SHA"
+          container=$(docker run -d -p 127.0.0.1:5000:5000 "$IMAGE")
+          trap 'docker logs "$container"' ERR
+          curl --retry 25 --retry-all-errors --retry-delay 2 --max-time 5 \
+            --retry-max-time 60 -fsS http://127.0.0.1:5000/health
+          python scripts/smoke.py http://127.0.0.1:5000 "$GITHUB_SHA"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
