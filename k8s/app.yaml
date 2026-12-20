@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: heart
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: heart}
+  template:
+    metadata:
+      labels: {app: heart}
+    spec:
+      imagePullSecrets:
+        - name: ghcr-read
+      containers:
+        - name: heart
+          image: HEART_IMAGE
+          ports:
+            - {name: http, containerPort: 5000}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 45
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {cpu: "1", memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: heart
+  labels: {app: heart}
+spec:
+  selector: {app: heart}
+  ports:
+    - {name: http, port: 5000, targetPort: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: heart
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: heart
+                port: {number: 5000}

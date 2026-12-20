@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atelier Cleveland</title>
+<style>
+body{font:16px system-ui;background:#edf4f5;color:#123451;margin:6vh auto;padding:0 5%;max-width:950px}
+main{background:white;border-radius:20px;padding:4%;box-shadow:0 12px 30px #12345112}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:18px}
+label{font-weight:600}input,select,button{display:block;font:inherit;padding:10px;border:1px solid #aec5cc;border-radius:8px;width:100%;box-sizing:border-box;margin-top:6px;background:white;color:inherit}
+button{background:#006d64;color:white;cursor:pointer;align-self:end}
+output{display:block;background:#e0f5ef;padding:18px;margin-top:25px;border-radius:10px;font-weight:600;overflow-wrap:anywhere}
+small{color:#006d64;font-weight:bold;letter-spacing:2px}
+</style>
+<small>UCI CLEVELAND · RÉGRESSION LOGISTIQUE</small>
+<h1>Explorer une prédiction cardiaque</h1>
+<p>Exemple pédagogique. Modifiez les valeurs fictives pour observer le résultat du modèle. Aucun diagnostic médical.</p>
+<main><form novalidate>
+{% for key,value in sample.items() %}
+<label>{{key}}{% if key in choices %}<select name="{{key}}">{% for v in choices[key] %}<option {% if v==value %}selected{% endif %}>{{v}}</option>{% endfor %}</select>
+{% else %}<input type="number" step="any" name="{{key}}" value="{{value}}">{% endif %}</label>
+{% endfor %}
+<button>Prédire</button></form>
+<output aria-live="polite">Les 13 champs sont obligatoires.</output></main>
+<script>
+const result=document.querySelector('output');
+document.querySelector('form').onsubmit=async event=>{
+ event.preventDefault();
+ const payload=Object.fromEntries([...new FormData(event.target)].map(([k,v])=>[k,v===''?null:Number(v)]));
+ try {
+ const response=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ const data=await response.json();
+ result.textContent=response.ok ? 'Classe '+data.prediction+' · '+data.label+' · Score de la classe 1 : '+(100*data.probability).toFixed(1)+' % · Modèle '+data.model_version.slice(0,12) : data.error;
+ } catch {result.textContent='Service indisponible. Réessayez.'}
+};
+</script></html>

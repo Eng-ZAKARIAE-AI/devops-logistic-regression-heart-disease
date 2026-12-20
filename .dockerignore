@@ -1,0 +1,11 @@
+**
+!requirements.txt
+!api/
+!api/**
+!src/
+!src/**
+!example.json
+!artifacts/
+!artifacts/*.pkl
+!artifacts/card.json
+**/__pycache__

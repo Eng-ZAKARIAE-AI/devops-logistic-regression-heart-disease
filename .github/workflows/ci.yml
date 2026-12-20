@@ -1,0 +1,121 @@
+name: Heart
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [main, develop]
+    paths-ignore: ['**/*.md', 'docs/**', 'screenshots/**']
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          pip install -r requirements.txt -r requirements-test.txt mlflow
+          pipx install dvc --force
+          dvc pull
+          playwright install --with-deps chromium
+      - name: Train and evaluate
+        env:
+          MLFLOW_TRACKING_URI: sqlite:///experiments.db
+        run: python -m coverage run --source=src,api src/train.py
+      - run: python -m pytest tests --cov=src --cov=api --cov-append --cov-report=xml --cov-report=term
+      - run: python -m scripts.local_check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence
+          path: |
+            coverage.xml
+            experiments.db
+            mlruns/
+            screenshots/
+            artifacts/card.json
+      - name: Check SonarQube configuration
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORG: ${{ vars.SONAR_ORG }}
+          SONAR_PROJECT: ${{ vars.SONAR_PROJECT }}
+        run: |
+          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_ORG" || -z "$SONAR_PROJECT" ]]; then
+            echo "::error::Configure SONAR_TOKEN, SONAR_ORG and SONAR_PROJECT before merging."
+            exit 1
+          fi
+      - uses: SonarSource/sonarqube-scan-action@v6
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORG }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT }}
+            -Dsonar.qualitygate.wait=true
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: model
+          path: artifacts/
+  release:
+    needs: quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: model
+          path: artifacts
+      - run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+          pip install requests
+      - run: |
+          docker build -t "$IMAGE" .
+          docker run -d -p 127.0.0.1:5000:5000 "$IMAGE"
+          curl --retry 20 --retry-connrefused --retry-delay 2 -f http://localhost:5000/health
+          python scripts/smoke.py http://localhost:5000 "$GITHUB_SHA"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: publish
+        run: |
+          docker push "$IMAGE"
+          echo "digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+  deploy:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment: production
+    concurrency: heart-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: pip install requests
+      - name: Deploy and verify
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          IMAGE: ${{ needs.release.outputs.digest }}
+        run: bash scripts/deploy.sh
+
