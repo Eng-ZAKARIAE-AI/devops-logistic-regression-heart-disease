@@ -10,6 +10,7 @@ from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_
 from src.train import sigmoid
 
 app = Flask(__name__)
+app.config['WTF_CSRF_ENABLED'] = False # Noncompliant
 app.config["MAX_CONTENT_LENGTH"] = 16384
 w = joblib.load("artifacts/model_weights.pkl")
 b = joblib.load("artifacts/model_bias.pkl")
