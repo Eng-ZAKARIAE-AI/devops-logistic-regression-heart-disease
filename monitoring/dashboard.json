@@ -5,14 +5,14 @@
   "refresh": "5s",
   "timezone": "utc",
   "time": {
-    "from": "now-15m",
+    "from": "now-5m",
     "to": "now"
   },
   "panels": [
     {
       "id": 1,
-      "title": "Alerte · 5 rejets en 1 min",
-      "type": "timeseries",
+      "title": "HeartRejected  ·  5 rejets en 60 secondes",
+      "type": "stat",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -32,32 +32,56 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
           "min": 0,
+          "max": 1,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NORMALE",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "ACTIVE",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "value": null,
-                "color": "green"
+                "color": "green",
+                "value": null
               },
               {
-                "value": 1,
-                "color": "red"
+                "color": "red",
+                "value": 1
               }
             ]
-          },
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 18,
-            "lineWidth": 2,
-            "lineInterpolation": "stepAfter",
-            "thresholdsStyle": {
-              "mode": "line"
-            }
           }
         },
         "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center"
       }
     },
     {
@@ -83,73 +107,44 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "min": 0
+          "min": 0,
+          "max": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 2
+              }
+            ]
+          }
         },
         "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
       }
     },
     {
       "id": 3,
       "title": "Volume · prédictions par seconde",
-      "type": "timeseries",
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "heart-prom"
-      },
-      "targets": [
-        {
-          "expr": "sum(rate(heart_seconds_count{job=\"heart\"}[1m]))",
-          "refId": "A",
-          "legendFormat": "Volume · prédictions par seconde"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "min": 0
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 4,
-      "title": "Latence p95",
-      "type": "timeseries",
-      "gridPos": {
-        "x": 12,
-        "y": 8,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "heart-prom"
-      },
-      "targets": [
-        {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(heart_seconds_bucket{job=\"heart\"}[1m])))",
-          "refId": "A",
-          "legendFormat": "Latence p95"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "min": 0
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 5,
-      "title": "Rejets HTTP 400 · fenêtre de 60 s",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -163,9 +158,97 @@
       },
       "targets": [
         {
+          "expr": "sum(rate(heart_seconds_count{job=\"heart\"}[1m]))",
+          "refId": "A",
+          "legendFormat": "Débit"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Latence p95",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "heart-prom"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(heart_seconds_bucket{job=\"heart\"}[1m])))",
+          "refId": "A",
+          "legendFormat": "p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Rejets HTTP 400 · fenêtre de 60 s",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "heart-prom"
+      },
+      "targets": [
+        {
           "expr": "round(sum(increase(heart_requests_total{job=\"heart\",status=\"400\"}[1m])))",
           "refId": "A",
-          "legendFormat": "Rejets HTTP 400 · fenêtre de 60 s"
+          "legendFormat": "Rejets"
         }
       ],
       "fieldConfig": {
@@ -193,9 +276,25 @@
             "thresholdsStyle": {
               "mode": "line"
             }
-          }
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "max": 6
         },
         "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
       }
     },
     {
@@ -204,7 +303,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 8,
         "w": 12,
         "h": 8
       },
@@ -216,15 +315,30 @@
         {
           "expr": "sum(rate(heart_requests_total{job=\"heart\",status=~\"5..\"}[1m])) or vector(0)",
           "refId": "A",
-          "legendFormat": "Erreurs HTTP 5xx par seconde"
+          "legendFormat": "Erreurs"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "reqps",
-          "min": 0
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
         },
         "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
       }
     }
   ]
