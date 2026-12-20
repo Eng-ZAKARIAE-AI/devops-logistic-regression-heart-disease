@@ -49,7 +49,7 @@ jobs:
             local result
             result=$(az vm run-command invoke -g rg-heart-demo -n heart-k3s \
               --command-id RunShellScript --scripts "set -e
-              echo '$(base64 -w0 scripts/recovery.py)' | python3 - $1 $FROM_DIGEST $TO_DIGEST
+              echo '$(base64 -w0 scripts/recovery.py)' | base64 -d | python3 - $1 $FROM_DIGEST $TO_DIGEST
               echo HEART_RECOVERY_OK" --query 'value[].message' -o tsv)
             echo "$result"
             grep -q '^HEART_RECOVERY_OK' <<< "$result"
