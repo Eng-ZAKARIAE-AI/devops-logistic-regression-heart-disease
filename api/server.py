@@ -59,6 +59,10 @@ def model_card():
 
 @app.post("/predict")
 def predict():
+    if request.headers.get("Sec-Fetch-Site") == "cross-site":
+        return jsonify(error="Utilisez la page de prédiction du même site."), 403
+    if not request.is_json:
+        return jsonify(error="Envoyez les données au format application/json."), 400
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or set(data) != set(FEATURE_NAMES):
         return jsonify(error="Envoyez un objet JSON avec ces champs uniquement : " +
