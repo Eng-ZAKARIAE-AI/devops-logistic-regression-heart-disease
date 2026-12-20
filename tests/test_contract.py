@@ -21,3 +21,10 @@ def test_recovery(client, sample_patient):
     assert result["model_version"] == card["model_version"]
     assert result["probability"] != .5
     assert b"heart_requests_total" in client.get("/metrics").data
+
+
+def test_model_score_changes_with_input(client, sample_patient):
+    first = client.post("/predict", json=sample_patient).get_json()
+    other = client.post("/predict", json=dict(sample_patient, ca=0, thal=7)).get_json()
+    assert first["model_version"] == other["model_version"]
+    assert first["probability"] != other["probability"]
