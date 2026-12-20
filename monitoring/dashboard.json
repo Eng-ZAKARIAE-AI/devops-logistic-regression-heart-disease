@@ -1,0 +1,231 @@
+{
+  "uid": "heart",
+  "title": "Heart API",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "timezone": "utc",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Alerte · 5 rejets en 1 min",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "heart-prom"
+      },
+      "targets": [
+        {
+          "expr": "max(ALERTS{alertname=\"HeartRejected\",alertstate=\"firing\"}) or vector(0)",
+          "refId": "A",
+          "legendFormat": "Alerte · 5 rejets en 1 min"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 1,
+                "color": "red"
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 18,
+            "lineWidth": 2,
+            "lineInterpolation": "stepAfter",
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Pods disponibles",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "heart-prom"
+      },
+      "targets": [
+        {
+          "expr": "sum(up{job=\"heart\"})",
+          "refId": "A",
+          "legendFormat": "Pods disponibles"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Volume · prédictions par seconde",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "heart-prom"
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(heart_seconds_count{job=\"heart\"}[1m]))",
+          "refId": "A",
+          "legendFormat": "Volume · prédictions par seconde"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Latence p95",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "heart-prom"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(heart_seconds_bucket{job=\"heart\"}[1m])))",
+          "refId": "A",
+          "legendFormat": "Latence p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Rejets HTTP 400 · fenêtre de 60 s",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "heart-prom"
+      },
+      "targets": [
+        {
+          "expr": "round(sum(increase(heart_requests_total{job=\"heart\",status=\"400\"}[1m])))",
+          "refId": "A",
+          "legendFormat": "Rejets HTTP 400 · fenêtre de 60 s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 5,
+                "color": "red"
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 18,
+            "lineWidth": 2,
+            "lineInterpolation": "stepAfter",
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Erreurs HTTP 5xx par seconde",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "heart-prom"
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(heart_requests_total{job=\"heart\",status=~\"5..\"}[1m])) or vector(0)",
+          "refId": "A",
+          "legendFormat": "Erreurs HTTP 5xx par seconde"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

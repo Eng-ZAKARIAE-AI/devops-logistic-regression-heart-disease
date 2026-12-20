@@ -1,0 +1,58 @@
+name: Heart monitoring
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Select monitoring operation
+        type: choice
+        options: [status, install, test, install-and-test]
+        required: true
+        default: status
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  monitoring:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    concurrency: heart-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Install or verify monitoring on heart-k3s
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          bundle=$(tar -czf - monitoring example.json | base64 -w0)
+          remote() {
+            local result
+            result=$(az vm run-command invoke -g rg-heart-demo -n heart-k3s \
+              --command-id RunShellScript --scripts "set -eu
+              work=\$(mktemp -d)
+              cd \"\$work\"
+              echo '$bundle' | base64 -d | tar -xzf -
+              $1
+              python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' \"\$work\"
+              echo HEART_MONITOR_OK" --query 'value[].message' -o tsv)
+            echo "$result"
+            grep -q '^HEART_MONITOR_OK' <<< "$result"
+          }
+          case "$MODE" in
+            install|install-and-test) remote 'bash monitoring/install.sh' ;;
+            status|test) ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$MODE" == test || "$MODE" == install-and-test ]]; then
+            remote 'python3 monitoring/verify.py test'
+          else
+            remote 'python3 monitoring/verify.py status'
+          fi

@@ -1,34 +1,143 @@
-apiVersion: monitoring.coreos.com/v1
-kind: ServiceMonitor
-metadata:
-  name: heart
-  labels: {release: obs}
+apiVersion: v1
+kind: Service
+metadata: {name: heart-metrics}
 spec:
-  selector:
-    matchLabels: {app: heart}
-  endpoints:
-    - port: http
-      interval: 5s
----
-apiVersion: monitoring.coreos.com/v1
-kind: PrometheusRule
-metadata:
-  name: heart
-  labels: {release: obs}
-spec:
-  groups:
-    - name: heart
-      interval: 5s
-      rules:
-        - alert: HeartRejected
-          expr: sum(increase(heart_requests_total{status="400"}[1m])) >= 5
-          labels: {severity: warning}
+  clusterIP: None
+  selector: {app: heart}
+  ports: [{name: http, port: 5000, targetPort: 5000}]
 ---
 apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: heart-dashboard
-  labels: {grafana_dashboard: "1"}
-data:
-  heart.json: |
-    {"title":"Heart API","uid":"heart","schemaVersion":39,"refresh":"5s","time":{"from":"now-15m","to":"now"},"panels":[{"id":1,"type":"timeseries","title":"Débit · requêtes/s","gridPos":{"x":0,"y":0,"w":12,"h":9},"targets":[{"expr":"sum(rate(heart_requests_total[2m]))","refId":"A"}]},{"id":2,"type":"timeseries","title":"Latence p95 · s","gridPos":{"x":12,"y":0,"w":12,"h":9},"targets":[{"expr":"histogram_quantile(0.95,sum by(le)(rate(heart_seconds_bucket[2m])))","refId":"A"}]},{"id":3,"type":"timeseries","title":"Rejets sur 1 min","gridPos":{"x":0,"y":9,"w":12,"h":9},"targets":[{"expr":"sum(increase(heart_requests_total{status=\"400\"}[1m]))","refId":"A"}]},{"id":4,"type":"timeseries","title":"Erreurs serveur/s","gridPos":{"x":12,"y":9,"w":12,"h":9},"targets":[{"expr":"sum(rate(heart_requests_total{status=~\"5..\"}[2m]))","refId":"A"}]}]}
+kind: PersistentVolumeClaim
+metadata: {name: heart-prometheus}
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: heart-prometheus}
+spec:
+  type: ClusterIP
+  selector: {app: heart-prometheus}
+  ports: [{name: http, port: 9090, targetPort: 9090}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: heart-prometheus}
+spec:
+  strategy: {type: Recreate}
+  replicas: 1
+  selector:
+    matchLabels: {app: heart-prometheus}
+  template:
+    metadata:
+      labels: {app: heart-prometheus}
+      annotations: {heart-config: "CONFIG_HASH"}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          args:
+            - --config.file=/etc/heart/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=7d
+            - --storage.tsdb.retention.size=1GB
+          ports: [{containerPort: 9090, name: http}]
+          readinessProbe:
+            httpGet: {port: http, path: /-/ready}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: {cpu: 75m, memory: 128Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: 400m, memory: 512Mi, ephemeral-storage: 512Mi}
+          volumeMounts:
+            - {name: storage, mountPath: /prometheus}
+            - {name: config, mountPath: /etc/heart, readOnly: true}
+      volumes:
+        - name: storage
+          persistentVolumeClaim: {claimName: heart-prometheus}
+        - name: config
+          configMap: {name: heart-prometheus-config}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: heart-grafana}
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: heart-grafana}
+spec:
+  type: ClusterIP
+  selector: {app: heart-grafana}
+  ports: [{name: http, port: 3000, targetPort: 3000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: heart-grafana}
+spec:
+  strategy: {type: Recreate}
+  replicas: 1
+  selector:
+    matchLabels: {app: heart-grafana}
+  template:
+    metadata:
+      labels: {app: heart-grafana}
+      annotations: {heart-config: "CONFIG_HASH"}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        fsGroup: 472
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: heart-grafana-admin, key: password}
+            - {name: GF_USERS_ALLOW_SIGN_UP, value: "false"}
+            - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+            - {name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true"}
+          ports: [{containerPort: 3000, name: http}]
+          readinessProbe:
+            httpGet: {port: http, path: /api/health}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: {cpu: 75m, memory: 128Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: 600m, memory: 512Mi, ephemeral-storage: 512Mi}
+          volumeMounts:
+            - {name: storage, mountPath: /var/lib/grafana}
+            - {name: config, mountPath: /etc/heart, readOnly: true}
+            - {name: source, mountPath: /etc/grafana/provisioning/datasources, readOnly: true}
+            - {name: provider, mountPath: /etc/grafana/provisioning/dashboards, readOnly: true}
+      volumes:
+        - name: storage
+          persistentVolumeClaim: {claimName: heart-grafana}
+        - name: config
+          configMap: {name: heart-grafana-config}
+        - name: source
+          configMap: {name: heart-source}
+        - name: provider
+          configMap: {name: heart-provider}

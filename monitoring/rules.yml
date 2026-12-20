@@ -1,0 +1,8 @@
+groups:
+  - name: heart
+    rules:
+      - alert: HeartRejected
+        expr: sum(increase(heart_requests_total{job="heart",status="400"}[1m])) >= 5
+        labels: {severity: warning}
+        annotations:
+          summary: "Au moins cinq requêtes de prédiction rejetées en une minute"
