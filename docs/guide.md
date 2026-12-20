@@ -81,13 +81,17 @@ Relancer le smoke test externe et vérifier la version précédente. Archiver le
 
 DVC utilise dvc-store comme stockage local versionné avec Git pour ce petit fichier public. Pour A, ajouter des exemples autorisés, exécuter `dvc add data/heart.data` puis `dvc push`, modifier dataset_version en D2 et versionner la référence et dvc-store. Pour B, garder D2, passer à C2 et modifier epochs. Un push documentaire seul sur main est ignoré. Les autres push applicatifs réentraînent le modèle. Chaque exécution CI archive sa propre base MLflow experiments.db et les artefacts dans evidence, sans registre centralisé. Le candidat doit atteindre F1 macro ≥ 0,75. Essayer un seul epoch et vérifier le score avant de conclure à un refus. En cas de refus, quality bloque release et la version en ligne reste inchangée. Comparer /model-card et /predict. Pour reproduire, extraire le commit, lancer dvc pull puis le script d’entraînement.
 
-Avec Helm sur la VM, configurer KUBECONFIG=/etc/rancher/k3s/k3s.yaml, transférer monitoring/heart.yaml et exécuter dans default après vérification de la mémoire disponible.
+## Monitoring sur K3s
+
+Le workflow manuel [Heart monitoring](../.github/workflows/monitoring.yml) utilise Azure OIDC sur main. Dans Actions, choisir Run workflow. Les modes status, install, test et install-and-test consultent ou modifient uniquement la supervision dans le namespace default. Le test envoie cinq objets JSON vides au Service heart et deux exemples valides. Il ne redéploie pas le modèle.
+
+Prometheus découvre les adresses des pods Ready via heart-metrics et interroge /metrics toutes les 2 s. La règle HeartRejected additionne les augmentations des compteurs HTTP 400 sur 60 s. L’alerte passe à firing à partir de cinq rejets et revient à inactive après expiration de la fenêtre. Le test vérifie aussi le compteur brut, la série ALERTS via Grafana et les deux cibles. Les notifications externes ne sont pas configurées.
+
+Grafana et Prometheus restent internes à la VM. Depuis un poste ayant un accès autorisé au cluster et un contexte kubectl configuré, lancer dans deux terminaux séparés les commandes suivantes.
 
 ```sh
-export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
-helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm upgrade --install obs prometheus-community/kube-prometheus-stack --wait
-k3s kubectl apply -f monitoring/heart.yaml
+kubectl -n default port-forward svc/heart-grafana 3000:3000
+kubectl -n default port-forward svc/heart-prometheus 9090:9090
 ```
 
-Accéder à Grafana par un tunnel privé et port-forward de svc/obs-grafana vers 3000:80. Dans Heart API, attendre une minute puis envoyer cinq POST vides avec `1..5 | ForEach-Object { curl.exe -X POST "$url/predict" }` depuis PowerShell après avoir défini $url. Capturer HeartRejected dans Prometheus puis sa résolution après expiration de la fenêtre. Ne pas publier les identifiants Grafana.
+Ouvrir [Heart API](http://127.0.0.1:3000/d/heart/heart-api) et [les alertes](http://127.0.0.1:9090/alerts). Le compte Grafana admin utilise la clé password du Secret Kubernetes heart-grafana-admin, généré sur la VM. Ne pas afficher sa valeur dans les journaux ou les captures. Capturer les graphiques sur 15 minutes, avec les heures UTC du workflow. Pour les tests après le délai de conservation, relancer le mode test. Le stockage local Prometheus est limité à 7 jours ou environ 1 Go. La destruction de la VM supprime les données locales.
