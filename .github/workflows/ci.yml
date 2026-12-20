@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 jobs:
-  quality:
+  tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,31 +38,38 @@ jobs:
             mlruns/
             screenshots/
             artifacts/card.json
-      - name: Check SonarQube configuration
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_ORG: ${{ vars.SONAR_ORG }}
-          SONAR_PROJECT: ${{ vars.SONAR_PROJECT }}
-        run: |
-          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_ORG" || -z "$SONAR_PROJECT" ]]; then
-            echo "::error::Configure SONAR_TOKEN, SONAR_ORG and SONAR_PROJECT before merging."
-            exit 1
-          fi
-      - uses: SonarSource/sonarqube-scan-action@v6
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: >
-            -Dsonar.organization=${{ vars.SONAR_ORG }}
-            -Dsonar.projectKey=${{ vars.SONAR_PROJECT }}
-            -Dsonar.qualitygate.wait=true
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: model
           path: artifacts/
+  quality:
+    needs: tests
+    if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Require successful tests
+        run: test "${{ needs.tests.result }}" = success
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: evidence
+          path: .reports
+      - run: test -s .reports/coverage.xml && cp .reports/coverage.xml coverage.xml
+      - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1
+        id: sonar
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
+        with:
+          args: >
+            -Dsonar.organization=${{ steps.sonar.outputs.organization }}
+            -Dsonar.projectKey=${{ steps.sonar.outputs.project-key }}
+            -Dsonar.qualitygate.wait=true
   release:
     needs: quality
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -118,4 +125,5 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
           IMAGE: ${{ needs.release.outputs.digest }}
         run: bash scripts/deploy.sh
+
 
