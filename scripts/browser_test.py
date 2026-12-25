@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     for value, expected, name in [("55","Classe","valid"), ("","age","error"), ("55","Classe","recovery")]:
         page.locator("[name=age]").fill(value)
         with page.expect_response("**/predict") as event:
-            page.get_by_role("button").click()
+            page.locator("form button[type=submit]").click()
         assert event.value.status == (200 if value else 400)
         expect(page.locator("output")).to_contain_text(expected)
         page.screenshot(path=f"screenshots/{name}.png", full_page=True)

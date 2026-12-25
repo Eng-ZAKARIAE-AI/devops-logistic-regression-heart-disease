@@ -69,7 +69,7 @@ form.onsubmit = async event => {
   clearPrediction();
   const request = pending = new AbortController();
   const timeout = setTimeout(() => request.abort(), 15000);
-  const payload = Object.fromEntries([...new FormData(form)].map(([k,v]) => [k,Number(v)]));
+  const payload = Object.fromEntries([...new FormData(form)].map(([k,v]) => [k,v === '' ? null : Number(v)]));
   busy(true);
   output.textContent = 'Analyse en cours…';
   try {
