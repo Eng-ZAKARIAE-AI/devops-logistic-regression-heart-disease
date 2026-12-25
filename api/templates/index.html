@@ -1,34 +1,71 @@
 <!doctype html>
-<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Atelier Cleveland</title>
-<style>
-body{font:16px system-ui;background:#edf4f5;color:#123451;margin:6vh auto;padding:0 5%;max-width:950px}
-main{background:white;border-radius:20px;padding:4%;box-shadow:0 12px 30px #12345112}
-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:18px}
-label{font-weight:600}input,select,button{display:block;font:inherit;padding:10px;border:1px solid #aec5cc;border-radius:8px;width:100%;box-sizing:border-box;margin-top:6px;background:white;color:inherit}
-button{background:#006d64;color:white;cursor:pointer;align-self:end}
-output{display:block;background:#e0f5ef;padding:18px;margin-top:25px;border-radius:10px;font-weight:600;overflow-wrap:anywhere}
-small{color:#006d64;font-weight:bold;letter-spacing:2px}
-</style>
-<small>UCI CLEVELAND · RÉGRESSION LOGISTIQUE</small>
-<h1>Explorer une prédiction cardiaque</h1>
-<p>Exemple pédagogique. Modifiez les valeurs fictives pour observer le résultat du modèle. Aucun diagnostic médical.</p>
-<main><form novalidate>
-{% for key,value in sample.items() %}
-<label>{{key}}{% if key in choices %}<select name="{{key}}">{% for v in choices[key] %}<option {% if v==value %}selected{% endif %}>{{v}}</option>{% endfor %}</select>
-{% else %}<input type="number" step="any" name="{{key}}" value="{{value}}">{% endif %}</label>
-{% endfor %}
-<button>Prédire</button></form>
-<output aria-live="polite">Les 13 champs sont obligatoires.</output></main>
-<script>
-const result=document.querySelector('output');
-document.querySelector('form').onsubmit=async event=>{
- event.preventDefault();
- const payload=Object.fromEntries([...new FormData(event.target)].map(([k,v])=>[k,v===''?null:Number(v)]));
- try {
- const response=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
- const data=await response.json();
- result.textContent=response.ok ? 'Classe '+data.prediction+' · '+data.label+' · Score de la classe 1 : '+(100*data.probability).toFixed(1)+' % · Modèle '+data.model_version.slice(0,12) : data.error;
- } catch {result.textContent='Service indisponible. Réessayez.'}
-};
-</script></html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath stroke='%232B2B2B' fill='none' stroke-width='2' d='M2 12h5l3-9 4 18 3-9h5'/%3E%3C/svg%3E">
+<title>CardioLab · Atelier Cleveland</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='cardio.css', v=4) }}">
+<script defer src="{{ url_for('static', filename='cardio.js', v=4) }}"></script>
+</head>
+<body>
+<div class="petals" aria-hidden="true"></div>
+{% macro icon(path) -%}
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ path }}"/></svg>
+{%- endmacro %}
+{% set pulse = 'M2 12h5l3-9 4 18 3-9h5' %}
+<header><div class="wrap row">
+  <strong><i>{{ icon(pulse) }}</i>Cardio<span>Lab</span></strong>
+  <button id="about">{{ icon('M12 17v-5m0-5v.5M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0') }} À propos du modèle</button>
+</div></header>
+<main class="wrap">
+  <div class="eyebrow">UCI Cleveland &nbsp; / &nbsp; Régression logistique</div>
+  <h1>Analyse cardiaque<span>.</span></h1>
+  <p>Modifiez les données fictives pour explorer la prédiction du modèle.</p>
+  <div class="workspace">
+    <form>
+      <div class="row">
+        <h2>{{ icon('M4 7h6m4 0h6M4 17h10m4 0h2M14 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0') }}Paramètres cliniques</h2>
+        <button type="reset">{{ icon('M3 4v6h6M3 10a9 9 0 1 1 2 9') }}Réinitialiser</button>
+      </div>
+      {% set names = dict(age='Âge',sex='Sexe',cp='Douleur thoracique',trestbps='Pression au repos',chol='Cholestérol',fbs='Glycémie > 120 mg/dL',restecg='ECG au repos',thalach='Fréquence max.',exang='Angine à l’effort',oldpeak='Dépression ST',slope='Pente ST',ca='Vaisseaux visibles',thal='Thal') %}
+      {% set units = dict(age='ans',trestbps='mmHg',chol='mg/dL',thalach='bpm') %}
+      {% set options = dict(sex=['Femme','Homme'],cp=['Angine typique','Angine atypique','Non angineuse','Asymptomatique'],fbs=['Non','Oui'],restecg=['Normal','Anomalie ST-T','Hypertrophie VG'],exang=['Non','Oui'],slope=['Ascendante','Plate','Descendante'],thal=['Normal','Défaut fixe','Défaut réversible']) %}
+      <div class="fields">
+      {% for key,value in sample.items() %}
+        <label>{{ names[key] }}
+        {% if key in choices %}
+          <select name="{{key}}">
+          {% for v in choices[key] %}
+            <option value="{{v}}" {% if v==value %}selected{% endif %}>{{ options[key][loop.index0] if key in options else v }}</option>
+          {% endfor %}
+          </select>
+        {% else %}
+          <input required type="number" step="any" name="{{key}}" value="{{value}}">
+          <small>{{ units.get(key,'') }}</small>
+        {% endif %}
+        </label>
+      {% endfor %}
+      </div>
+      <button type="submit">{{ icon(pulse) }}<b>Lancer la prédiction</b>{{ icon('M4 12h16m-6-6 6 6-6 6') }}</button>
+    </form>
+    <aside>
+      <div class="row"><h2>{{ icon(pulse) }}Prédiction</h2>
+      <button id="motion" aria-label="Suspendre les animations">{{ icon('M8 5v14M16 5v14') }}</button></div>
+      <div class="scene" aria-hidden="true">
+        <div class="orbit"></div>
+        <img src="{{ url_for('static', filename='anatomy.png') }}" alt="">
+      </div>
+      <output aria-live="polite"><strong>En attente d’analyse</strong>Lancez la prédiction pour afficher le score.</output>
+    </aside>
+  </div>
+  <footer>{{ icon('M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6') }}Exemple pédagogique. Aucun diagnostic médical.</footer>
+</main>
+<dialog aria-labelledby="heading">
+  <h2 id="heading">À propos du modèle</h2>
+  <p>Cette régression logistique utilise 13 variables du jeu de données UCI Cleveland. Le score indique la probabilité attribuée à la classe 1 (« Maladie cardiaque »). À partir de 50 %, le modèle prédit la classe 1.</p>
+  <p>L’animation du cœur est illustrative. Utilisez uniquement des données fictives.</p>
+  <button id="close">Fermer</button>
+</dialog>
+</body>
+</html>
