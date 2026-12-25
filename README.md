@@ -1,5 +1,7 @@
 # Heart Disease · DevOps et MLOps sur Azure
 
+**[Démo en ligne de CardioLab](http://4.221.177.18/)** · Utiliser uniquement des données fictives.
+
 ![CardioLab avec le cœur anatomique et le résultat de la prédiction](screenshots/valid.png)
 
 [Guide complet et analyse des écarts](docs/guide.md) · [Rapport PDF local](docs/rapport.pdf) · [Architecture SVG](docs/architecture.svg)
