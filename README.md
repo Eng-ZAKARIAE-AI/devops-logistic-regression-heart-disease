@@ -1,8 +1,8 @@
 # Heart Disease · DevOps et MLOps sur Azure
 
-[Guide complet et analyse des écarts](docs/guide.md) · [Rapport PDF local](docs/rapport.pdf) · [Architecture SVG](docs/architecture.svg)
+![CardioLab avec le cœur anatomique et le résultat de la prédiction](screenshots/valid.png)
 
-![Architecture CI/CD Azure](docs/architecture.svg)
+[Guide complet et analyse des écarts](docs/guide.md) · [Rapport PDF local](docs/rapport.pdf) · [Architecture SVG](docs/architecture.svg)
 
 ## Démarrage rapide
 
@@ -17,15 +17,32 @@ docker build -t heart:local .
 docker run --rm -p 127.0.0.1:5000:5000 heart:local
 ```
 
-Ouvrir http://127.0.0.1:5000 avec les valeurs fictives proposées. Le [guide Azure](docs/guide.md) détaille la configuration, les tests navigateur, le déploiement GitHub Actions, le retour arrière et la destruction.
+Une fois le conteneur lancé, ouvrir [CardioLab](http://127.0.0.1:5000/). Le [guide Azure](docs/guide.md) détaille la configuration, les tests navigateur, le déploiement GitHub Actions, le retour arrière et la destruction.
 
-## Démonstration
+## CardioLab · Analyse cardiaque
 
-![Prédiction après correction](screenshots/recovery.png)
+**Démonstration pédagogique uniquement.** Utiliser des données fictives. Le résultat du modèle ne constitue pas un diagnostic médical.
+
+### Tester une prédiction
+
+1. Dans **Paramètres cliniques**, conserver les 13 valeurs proposées ou modifier un champ pour comparer les résultats.
+2. Cliquer sur **Lancer la prédiction**. Le panneau **Prédiction** affiche la classe, son libellé et les 12 premiers caractères de la version du modèle.
+3. Lire la barre de score. Elle indique toujours la probabilité attribuée à la classe 1, même lorsque le modèle prédit la classe 0. À partir de 50 %, le modèle prédit la classe 1.
+
+**À propos du modèle** explique le seuil de décision. Le bouton de pause suspend les animations du cœur. **Réinitialiser** restaure les valeurs initiales et efface le résultat.
+
+Pour reproduire le [test navigateur](scripts/browser_test.py), lancer une prédiction avec un âge de 55 ans, vider le champ âge et relancer, puis saisir à nouveau 55 et relancer.
+
+| Âge manquant | Après correction |
+| --- | --- |
+| ![Erreur de validation du champ âge](screenshots/error.png) | ![Prédiction après correction](screenshots/recovery.png) |
 
 ## Livraison
 
+![Architecture CI/CD Azure](docs/architecture.svg)
+
 Les changements passent par develop puis par une pull request vers main. Les tests et le Quality Gate SonarQube Cloud conditionnent la publication dans GHCR et le déploiement Azure. Consulter les [exécutions GitHub Actions](https://github.com/Eng-ZAKARIAE-AI/devops-logistic-regression-heart-disease/actions).
+
 ## Réentraînement automatique
 
 Le workflow restaure le registre MLflow du dernier push validé sur main (artefact mlflow-state, 90 jours). Les modifications de données, de training.json, de src/ ou de requirements.txt entraînent un candidat. Une PR documentaire réutilise le modèle et le push documentaire est ignoré.
