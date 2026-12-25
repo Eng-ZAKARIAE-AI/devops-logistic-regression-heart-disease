@@ -1,5 +1,7 @@
 # Heart Disease · DevOps et MLOps sur Azure
 
+**[Démo en ligne de CardioLab](http://4.221.177.18/)** · Utiliser uniquement des données fictives.
+
 ![CardioLab avec le cœur anatomique et le résultat de la prédiction](screenshots/valid.png)
 
 [Guide complet et analyse des écarts](docs/guide.md) · [Rapport PDF local](docs/rapport.pdf) · [Architecture SVG](docs/architecture.svg)
@@ -39,7 +41,11 @@ Pour reproduire le [test navigateur](scripts/browser_test.py), lancer une prédi
 
 ## Livraison
 
-![Architecture CI/CD Azure](docs/architecture.svg)
+[![Livraison de l’image depuis GHCR vers Azure et vérification de l’API](docs/livraison.svg)][lecteur]
+
+**[Télécharger le diagramme interactif Archify][lecteur]** puis ouvrir `livraison.html` dans un navigateur. Utiliser **R** pour suivre le parcours et **+** pour agrandir une étape.
+
+[lecteur]: https://github.com/Eng-ZAKARIAE-AI/devops-logistic-regression-heart-disease/raw/refs/heads/main/docs/livraison.html
 
 Les changements passent par develop puis par une pull request vers main. Les tests et le Quality Gate SonarQube Cloud conditionnent la publication dans GHCR et le déploiement Azure. Consulter les [exécutions GitHub Actions](https://github.com/Eng-ZAKARIAE-AI/devops-logistic-regression-heart-disease/actions).
 
