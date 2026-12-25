@@ -19,11 +19,13 @@ docker run --rm -p 127.0.0.1:5000:5000 heart:local
 
 Une fois le conteneur lancé, ouvrir [CardioLab](http://127.0.0.1:5000/). Le [guide Azure](docs/guide.md) détaille la configuration, les tests navigateur, le déploiement GitHub Actions, le retour arrière et la destruction.
 
-## Interfaces utilisateur
+## CardioLab · Analyse cardiaque
 
 **Démonstration pédagogique uniquement.** Utiliser des données fictives. Le résultat du modèle ne constitue pas un diagnostic médical.
 
-### CardioLab · Interface intégrée à Flask
+![CardioLab avec le cœur anatomique et le résultat de la prédiction](screenshots/valid.png)
+
+### Tester une prédiction
 
 1. Dans **Paramètres cliniques**, conserver les 13 valeurs proposées ou modifier un champ pour comparer les résultats.
 2. Cliquer sur **Lancer la prédiction**. Le panneau **Prédiction** affiche la classe, son libellé et les 12 premiers caractères de la version du modèle.
@@ -33,21 +35,9 @@ Une fois le conteneur lancé, ouvrir [CardioLab](http://127.0.0.1:5000/). Le [gu
 
 Pour reproduire le [test navigateur](scripts/browser_test.py), lancer une prédiction avec un âge de 55 ans, vider le champ âge et relancer, puis saisir à nouveau 55 et relancer.
 
-| 1. Prédiction valide | 2. Âge manquant | 3. Après correction |
-| --- | --- | --- |
-| ![Résultat avec un âge de 55 ans](screenshots/valid.png) | ![Erreur de validation du champ âge](screenshots/error.png) | ![Résultat après correction de l’âge](screenshots/recovery.png) |
-
-### Streamlit · Interface optionnelle
-
-Garder le conteneur Flask en cours d’exécution. Dans un second terminal, depuis la racine du dépôt et avec le même environnement virtuel activé, lancer [l’application Streamlit](ui/app.py).
-
-```sh
-python -m streamlit run ui/app.py
-```
-
-Ouvrir [Streamlit](http://localhost:8501/). L’interface vérifie la disponibilité de l’API via `GET /health`. Cliquer sur **Lancer la prédiction** pour afficher le logit brut, la probabilité et la classe prédite.
-
-Par défaut, Streamlit utilise `http://localhost:5000`. Si Flask écoute sur un autre port, définir `HEALTH_URL` et `API_URL` avant le lancement avec les URL complètes de `/health` et `/predict` respectivement.
+| Âge manquant | Après correction |
+| --- | --- |
+| ![Erreur de validation du champ âge](screenshots/error.png) | ![Prédiction après correction](screenshots/recovery.png) |
 
 ## Livraison
 
