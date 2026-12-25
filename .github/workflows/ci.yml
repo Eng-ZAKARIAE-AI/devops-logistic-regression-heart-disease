@@ -39,12 +39,17 @@ jobs:
         run: python -m coverage run --source=src,api src/train.py
       - run: python -m pytest tests --cov=src --cov=api --cov-append --cov-report=xml --cov-report=term
       - run: python -m scripts.local_check
+      - name: Convert Chromium coverage to LCOV
+        run: |
+          npx --yes c8@10.1.3 report --reporter=lcovonly --include='api/static/*.js'
+          grep -q 'SF:api/static/cardio.js' coverage/lcov.info
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: evidence
           path: |
             coverage.xml
+            coverage/lcov.info
             candidate.json
             experiments.db
             mlruns/
@@ -102,6 +107,7 @@ jobs:
             -Dsonar.organization=${{ steps.sonar.outputs.organization }}
             -Dsonar.projectKey=${{ steps.sonar.outputs.project-key }}
             -Dsonar.qualitygate.wait=true
+            -Dsonar.javascript.lcov.reportPaths=.reports/coverage/lcov.info
   release:
     needs: quality
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
